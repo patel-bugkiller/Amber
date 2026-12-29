@@ -40,14 +40,36 @@
   // Audio
   let audioCtx = null;
   let muted = false;
-  function tone(freq, dur = 0.1, type = 'triangle', vol = 0.06, endFreq = null) {
-    if (muted) return;
+  let bgmStarted = false;
+  let bgmGain = null;
+  let sfxCooldown = 0;
+  let warnCooldown = 0;
+  function initAudio() {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) audioCtx = new AC();
     }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    if (audioCtx && !bgmStarted && !muted) {
+      bgmStarted = true;
+      bgmGain = audioCtx.createGain();
+      bgmGain.gain.value = 0.018;
+      bgmGain.connect(audioCtx.destination);
+      // Warm ambient amber drone chord (A2 + E3 + A3)
+      [110, 164.81, 220].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = i === 0 ? 'sine' : 'triangle';
+        osc.frequency.value = freq;
+        osc.connect(bgmGain);
+        osc.start();
+      });
+    }
+    return audioCtx;
+  }
+  function tone(freq, dur = 0.1, type = 'triangle', vol = 0.06, endFreq = null) {
+    if (muted) return;
+    initAudio();
     if (!audioCtx) return;
-    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     const t = audioCtx.currentTime;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -228,17 +250,32 @@
     if (state !== 'playing') return;
     elapsed += dt;
 
-    // Heating / cooling on selected strip
+    // Heating / cooling on selected strip with procedural audio feedback
+    sfxCooldown = Math.max(0, sfxCooldown - dt);
+    warnCooldown = Math.max(0, warnCooldown - dt);
     if (selectedIdx < strips.length) {
       const s = strips[selectedIdx];
+      const wasOk = isStripCorrect(s);
       const speedFactor = Math.max(0.15, 1 - s.hardening / 115);
       const rate = 68 * speedFactor;
       if (keys['KeyW'] || keys['ArrowUp']) {
         s.temp = Math.min(200, s.temp + rate * dt);
+        if (sfxCooldown <= 0) { tone(190 + s.temp, 0.06, 'sine', 0.025, 220 + s.temp); sfxCooldown = 0.14; }
       }
       if (keys['KeyS'] || keys['ArrowDown']) {
         s.temp = Math.max(0, s.temp - rate * dt);
+        if (sfxCooldown <= 0) { tone(360 - s.temp * 0.5, 0.06, 'sine', 0.02, 260); sfxCooldown = 0.16; }
       }
+      // Circuit activation chime when entering target tolerance
+      if (!wasOk && isStripCorrect(s)) {
+        tone(587.33, 0.12, 'triangle', 0.07, 880);
+        spawnSparks(s.x + s.len, s.y, '#34d399', 10);
+      }
+    }
+    // Warning beep when hardening reaches critical (>=75%)
+    if (level.hasResin && warnCooldown <= 0 && strips.some((s) => s.hardening >= 75)) {
+      tone(280, 0.14, 'square', 0.03, 210);
+      warnCooldown = 1.4;
     }
 
     // Update bimetallic strip bending scaled by differential expansion (Δα)
@@ -724,7 +761,11 @@
   document.getElementById('btn-menu-pause').addEventListener('click', goMain);
   document.getElementById('btn-menu-victory').addEventListener('click', goMain);
   document.getElementById('btn-menu-defeat').addEventListener('click', goMain);
-  btnMute.addEventListener('click', () => { muted = !muted; btnMute.textContent = muted ? '🔇' : '🔊'; });
+  btnMute.addEventListener('click', () => {
+    muted = !muted;
+    btnMute.textContent = muted ? '🔇' : '🔊';
+    if (bgmGain) bgmGain.gain.value = muted ? 0 : 0.018;
+  });
 
   // Boot
   requestAnimationFrame(loop);

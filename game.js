@@ -137,6 +137,9 @@
   let resinDrops = [];
   let resinTimer = 1.6;
   let elapsed = 0;
+  let challengeMode = false;
+  let challengeTimeLeft = 60;
+  let challengeAttempts = 3;
   let keys = {};
   let sparks = [];
   let dustMotes = Array.from({ length: 28 }, () => ({
@@ -154,7 +157,8 @@
     if (name && menus[name]) menus[name].classList.remove('hidden');
   }
 
-  function startLevel(idx) {
+  function startLevel(idx, isChallenge = challengeMode) {
+    challengeMode = isChallenge;
     currentLevelIdx = idx;
     level = LEVELS[idx];
     strips = level.strips.map((s) => ({ ...s, bendDeg: 0 }));
@@ -163,6 +167,7 @@
     resinDrops = [];
     resinTimer = 1.8;
     elapsed = 0;
+    challengeTimeLeft = idx === 0 ? 60 : 45;
     sparks = [];
     state = 'playing';
     hudLevel.textContent = level.badge;
@@ -249,6 +254,23 @@
 
     if (state !== 'playing') return;
     elapsed += dt;
+
+    // Challenge Mode countdown & limited attempts
+    if (challengeMode) {
+      challengeTimeLeft -= dt;
+      if (challengeTimeLeft <= 0) {
+        challengeAttempts--;
+        tone(200, 0.22, 'sawtooth', 0.06, 110);
+        if (challengeAttempts <= 0) {
+          state = 'defeat';
+          defeatReason.textContent = 'Challenge Failed — Out of time and attempts!';
+          showMenu('defeat');
+          return;
+        }
+        startLevel(currentLevelIdx, true);
+        return;
+      }
+    }
 
     // Heating / cooling on selected strip with procedural audio feedback
     sfxCooldown = Math.max(0, sfxCooldown - dt);
@@ -603,8 +625,26 @@
     drawTempGauge();
 
     // Interactive Tutorial Banner (Level 1 only)
-    if (state === 'playing' && currentLevelIdx === 0) {
+    if (state === 'playing' && currentLevelIdx === 0 && !challengeMode) {
       drawTutorialBanner();
+    }
+
+    // Challenge Mode HUD badge
+    if (state === 'playing' && challengeMode) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(24, 15, 10, 0.9)';
+      ctx.strokeStyle = challengeTimeLeft < 12 ? '#ef4444' : '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(28, H - 62, 310, 42, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = '700 13px sans-serif';
+      ctx.fillStyle = challengeTimeLeft < 12 ? '#f87171' : '#ffd166';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`⏱ ${Math.ceil(challengeTimeLeft)}s   ·   ♥ ${challengeAttempts} Attempts Left`, 44, H - 41);
+      ctx.restore();
     }
   }
 
@@ -770,7 +810,11 @@
   });
 
   // Menu button bindings
-  document.getElementById('btn-start').addEventListener('click', () => startLevel(0));
+  document.getElementById('btn-start').addEventListener('click', () => startLevel(0, false));
+  document.getElementById('btn-challenge').addEventListener('click', () => {
+    challengeAttempts = 3;
+    startLevel(0, true);
+  });
   document.getElementById('btn-level-select').addEventListener('click', () => showMenu('levels'));
   document.getElementById('btn-instructions').addEventListener('click', () => showMenu('instructions'));
   document.getElementById('btn-controls').addEventListener('click', () => showMenu('controls'));

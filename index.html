@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amber Bimetallic — Thermal Physics Puzzle</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <header id="hud">
+      <div class="hud-left">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <h1>AMBER <span class="accent">BIMETALLIC</span></h1>
+        </div>
+        <span id="level-badge" class="badge">Level 1 / 3</span>
+      </div>
+
+      <div class="hud-center">
+        <div class="stat-pill">
+          <span class="stat-label">SHARDS</span>
+          <span id="shard-count" class="stat-value">0 / 3</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">TIME</span>
+          <span id="timer-value" class="stat-value">00:00</span>
+        </div>
+        <div class="stat-pill temp-pill">
+          <span class="stat-label">AMBIENT</span>
+          <input id="temp-slider" type="range" min="-100" max="100" value="0" aria-label="Ambient Temperature" />
+          <span id="temp-value" class="stat-value">20°C</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-audio" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button id="btn-reset" class="btn secondary" title="Reset Level (R)">Reset</button>
+        <button id="btn-next" class="btn primary" hidden>Next Level →</button>
+      </div>
+    </header>
+
+    <main id="canvas-wrap">
+      <canvas id="game-canvas" width="1100" height="620"></canvas>
+
+      <div id="overlay" class="overlay visible">
+        <div class="modal-card">
+          <div class="modal-emblem">
+            <span class="orb-preview"></span>
+          </div>
+          <h2 id="overlay-title">AMBER BIMETALLIC</h2>
+          <p id="overlay-subtitle">
+            Guide the glowing <strong>Amber Orb</strong> into the <strong>Crucible</strong>.<br />
+            Adjust the <strong>Ambient Temperature</strong> or click the <strong>Thermal Burners</strong> to bend the bonded brass &amp; steel strips in real time.
+          </p>
+          <div class="controls-legend">
+            <span><kbd>Slider</kbd> / <kbd>← →</kbd> Heat &amp; Cool</span>
+            <span><kbd>Click</kbd> Toggle Burners</span>
+            <span><kbd>R</kbd> Reset</span>
+            <span><kbd>Space</kbd> Release Orb</span>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-start" class="btn primary large">Begin Experiment</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="toast" class="toast" aria-live="polite"></div>
+    </main>
+
+    <footer id="footer-bar">
+      <span id="hint-text">Tip: Brass expands more than steel when heated — watch which layer is on top to predict the bend.</span>
+      <div id="level-dots" class="level-dots"></div>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

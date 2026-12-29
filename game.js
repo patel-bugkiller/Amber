@@ -117,6 +117,14 @@
   let elapsed = 0;
   let keys = {};
   let sparks = [];
+  let dustMotes = Array.from({ length: 28 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: 1 + Math.random() * 2.2,
+    vy: -8 - Math.random() * 14,
+    vx: (Math.random() - 0.5) * 10,
+    phase: Math.random() * Math.PI * 2,
+  }));
   let lastTime = performance.now();
 
   function showMenu(name) {
@@ -206,6 +214,15 @@
       p.y += p.vy * dt;
       p.life -= dt;
       if (p.life <= 0) sparks.splice(i, 1);
+    }
+
+    // Smooth drifting amber dust motes
+    for (const m of dustMotes) {
+      m.y += m.vy * dt;
+      m.x += Math.sin(performance.now() * 0.001 + m.phase) * 8 * dt + m.vx * dt;
+      if (m.y < -10) { m.y = H + 10; m.x = Math.random() * W; }
+      if (m.x < -10) m.x = W + 10;
+      if (m.x > W + 10) m.x = -10;
     }
 
     if (state !== 'playing') return;
@@ -302,6 +319,16 @@
     }
     for (let y = 0; y <= H; y += 48) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    // Ambient floating amber dust motes
+    const tSec = performance.now() * 0.001;
+    for (const m of dustMotes) {
+      const alpha = 0.14 + 0.14 * Math.sin(tSec * 2 + m.phase);
+      ctx.fillStyle = `rgba(255, 209, 102, ${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     if (!level) return;
@@ -405,10 +432,12 @@
     strips.forEach((s, i) => {
       const sel = i === selectedIdx;
       const ok = isStripCorrect(s);
+      // Realistic visual thermal elongation + bending
       const rad = (s.bendDeg * Math.PI) / 180;
-      const endX = s.x + Math.cos(-rad * 0.45) * s.len;
-      const endY = s.y + Math.sin(-rad * 0.45) * s.len;
-      const midX = s.x + s.len * 0.5;
+      const expandedLen = s.len * (1 + Math.max(0, (s.temp - 20) / 200) * 0.08);
+      const endX = s.x + Math.cos(-rad * 0.45) * expandedLen;
+      const endY = s.y + Math.sin(-rad * 0.45) * expandedLen;
+      const midX = s.x + expandedLen * 0.5;
       const midY = s.y - Math.sin(rad) * 44;
 
       // Bonded top/bottom metal curved layers using real metal colors

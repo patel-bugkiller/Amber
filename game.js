@@ -57,6 +57,7 @@
     invar: { name: 'Invar', alpha: 1.2, color: '#8b9bb4' },
   };
   let activePair = ['brass', 'steel'];
+  let selectedStripIdx = 0;
 
   // Audio synthesizer (Web Audio API)
   let audioCtx = null;
@@ -364,8 +365,9 @@
         const pct = Math.max(0, Math.min(100, (s.currentTemp + 100) / 2));
         const deg = Math.round((s.bend * 180) / Math.PI);
         const orient = s.brassOnTop ? `${mA.name}↑` : `${mB.name}↑`;
+        const selMark = i === selectedStripIdx ? ' ★' : '';
         return `<div class="strip-row">
-          <div class="strip-row-head"><span>Strip ${i + 1} (${orient} · Δα ${deltaAlpha})</span><span>${c}°C · ${deg}°</span></div>
+          <div class="strip-row-head"><span>Strip ${i + 1}${selMark} (${orient} · Δα ${deltaAlpha})</span><span>${c}°C · ${deg}°</span></div>
           <div class="strip-bar-bg"><div class="strip-bar-fill" style="width:${pct.toFixed(0)}%"></div></div>
         </div>`;
       })
@@ -541,6 +543,17 @@
     if (btnHeat) btnHeat.classList.toggle('active', heatActive);
     if (btnCool) btnCool.classList.toggle('active', coolActive);
     updateTempUI();
+
+    // Strip rotation controls (Q/E or ArrowUp/ArrowDown) for selected strip
+    if (strips[selectedStripIdx]) {
+      const sel = strips[selectedStripIdx];
+      if (keys['KeyQ'] || keys['ArrowUp']) {
+        sel.baseAngle = Math.max(-1.45, sel.baseAngle - 1.15 * dt);
+      }
+      if (keys['KeyE'] || keys['ArrowDown']) {
+        sel.baseAngle = Math.min(1.45, sel.baseAngle + 1.15 * dt);
+      }
+    }
 
     // Update bimetallic strips from ambient + active burners
     for (const s of strips) {
@@ -842,10 +855,20 @@
     }
 
     // Anchor clamp
+    const isSelected = strips[selectedStripIdx] === s;
     ctx.save();
+    if (isSelected) {
+      ctx.strokeStyle = 'rgba(255, 209, 102, 0.75)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 20, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.fillStyle = '#2c3340';
-    ctx.strokeStyle = '#d4a03a';
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = isSelected ? '#ffd166' : '#d4a03a';
+    ctx.lineWidth = isSelected ? 3 : 2.5;
     ctx.beginPath();
     ctx.arc(s.x, s.y, 13, 0, Math.PI * 2);
     ctx.fill();
@@ -1118,8 +1141,33 @@
     if (mode === 'playing' && !orbReleased && Math.hypot(mx - orb.x, my - orb.y) <= 45) {
       orbReleased = true;
       playTone(392, 0.1, 'sine', 0.07, 523);
+      return;
+    }
+
+    // Check strip selection (click near anchor or any strip point)
+    for (let i = 0; i < strips.length; i++) {
+      const s = strips[i];
+      const hit = s.points.some((pt) => Math.hypot(mx - pt.x, my - pt.y) <= 22);
+      if (hit) {
+        selectedStripIdx = i;
+        if (e.shiftKey) {
+          s.brassOnTop = !s.brassOnTop;
+          showToast(`Strip ${i + 1} metals flipped`, 1200);
+        } else {
+          showToast(`Selected Strip ${i + 1} (Q/E or Wheel to rotate)`, 1400);
+        }
+        playTone(440, 0.06, 'sine', 0.05);
+        return;
+      }
     }
   });
+
+  canvas.addEventListener('wheel', (e) => {
+    if (!strips[selectedStripIdx]) return;
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.06 : -0.06;
+    strips[selectedStripIdx].baseAngle = Math.max(-1.45, Math.min(1.45, strips[selectedStripIdx].baseAngle + delta));
+  }, { passive: false });
 
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
@@ -1132,6 +1180,18 @@
       }
     } else if (e.code === 'KeyR' && mode !== 'title') {
       loadLevel(currentLevelIdx);
+    } else if (e.code === 'Tab' && strips.length > 0) {
+      e.preventDefault();
+      selectedStripIdx = (selectedStripIdx + 1) % strips.length;
+      showToast(`Selected Strip ${selectedStripIdx + 1}`, 1000);
+    } else if (e.code === 'KeyF' && strips[selectedStripIdx]) {
+      strips[selectedStripIdx].brassOnTop = !strips[selectedStripIdx].brassOnTop;
+      showToast(`Strip ${selectedStripIdx + 1} metals flipped`, 1200);
+      playTone(360, 0.08, 'triangle', 0.05);
+    } else if (e.code === 'Digit1' && strips[0]) {
+      selectedStripIdx = 0;
+    } else if (e.code === 'Digit2' && strips[1]) {
+      selectedStripIdx = 1;
     }
   });
 

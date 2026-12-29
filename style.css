@@ -491,6 +491,21 @@ html, body {
   accent-color: var(--amber);
 }
 
+.metal-select {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--amber-bright);
+  border: 1px solid rgba(235, 180, 90, 0.35);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.metal-select option {
+  background: #171b22;
+  color: var(--text);
+}
+
 .strip-telemetry {
   display: flex;
   flex-direction: column;

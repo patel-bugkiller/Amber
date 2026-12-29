@@ -145,6 +145,14 @@
             <input type="checkbox" id="chk-drift" checked />
             <span>Natural cooling drift (→ 20°C)</span>
           </label>
+          <div class="rate-row">
+            <span class="rate-label">METALS</span>
+            <select id="metal-pair" class="metal-select" aria-label="Bimetallic Metal Pair">
+              <option value="brass-steel">Brass / Steel (Δα 7.0)</option>
+              <option value="aluminum-invar">Alum / Invar (Δα 21.9)</option>
+              <option value="copper-steel">Copper / Steel (Δα 4.5)</option>
+            </select>
+          </div>
           <div class="action-grid">
             <button id="btn-release" class="btn primary">Release Orb</button>
             <button id="btn-pause" class="btn secondary">Pause</button>

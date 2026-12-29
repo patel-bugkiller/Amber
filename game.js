@@ -39,6 +39,7 @@
   const tempRateEl = document.getElementById('temp-rate');
   const chkDrift = document.getElementById('chk-drift');
   const rateBtns = document.querySelectorAll('.rate-btn');
+  const metalPairSelect = document.getElementById('metal-pair');
   let paused = false;
   let heatingHeld = false;
   let coolingHeld = false;
@@ -46,6 +47,16 @@
   let naturalDrift = true;
   let lastAmbientTemp = 0;
   let tempRate = 0;
+
+  // Real linear thermal expansion coefficients (alpha in 10^-6 / °C)
+  const METALS = {
+    brass: { name: 'Brass', alpha: 19.0, color: '#e0a938' },
+    steel: { name: 'Steel', alpha: 12.0, color: '#7391b5' },
+    copper: { name: 'Copper', alpha: 16.5, color: '#d97a4b' },
+    aluminum: { name: 'Alum', alpha: 23.1, color: '#c2cdd8' },
+    invar: { name: 'Invar', alpha: 1.2, color: '#8b9bb4' },
+  };
+  let activePair = ['brass', 'steel'];
 
   // Audio synthesizer (Web Audio API)
   let audioCtx = null;
@@ -344,13 +355,17 @@
 
   function updateStripTelemetry() {
     if (!stripTelemetry) return;
+    const mA = METALS[activePair[0]];
+    const mB = METALS[activePair[1]];
+    const deltaAlpha = Math.abs(mA.alpha - mB.alpha).toFixed(1);
     stripTelemetry.innerHTML = strips
       .map((s, i) => {
         const c = Math.round(20 + s.currentTemp);
         const pct = Math.max(0, Math.min(100, (s.currentTemp + 100) / 2));
-        const orient = s.brassOnTop ? 'Brass↑' : 'Steel↑';
+        const deg = Math.round((s.bend * 180) / Math.PI);
+        const orient = s.brassOnTop ? `${mA.name}↑` : `${mB.name}↑`;
         return `<div class="strip-row">
-          <div class="strip-row-head"><span>Strip ${i + 1} (${orient})</span><span>${c}°C</span></div>
+          <div class="strip-row-head"><span>Strip ${i + 1} (${orient} · Δα ${deltaAlpha})</span><span>${c}°C · ${deg}°</span></div>
           <div class="strip-bar-bg"><div class="strip-bar-fill" style="width:${pct.toFixed(0)}%"></div></div>
         </div>`;
       })
@@ -408,9 +423,17 @@
   function updateStripGeometry(strip) {
     const segs = strip.segments;
     const segLen = strip.length / segs;
-    const dir = strip.brassOnTop ? 1 : -1;
-    // Normalize bend from currentTemp (-100..100)
-    const targetBend = (strip.currentTemp / 100) * strip.maxBend * strip.sensitivity * dir;
+    const mHigh = METALS[activePair[0]];
+    const mLow = METALS[activePair[1]];
+    // Physical curvature: κ ∝ (α_top - α_bottom) * ΔT / h
+    const alphaTop = strip.brassOnTop ? mHigh.alpha : mLow.alpha;
+    const alphaBot = strip.brassOnTop ? mLow.alpha : mHigh.alpha;
+    const deltaAlpha = alphaTop - alphaBot;
+    // Reference Δα = 7.0 (Brass/Steel) gives full nominal bend at ±100°C
+    const expansionFactor = deltaAlpha / 7.0;
+    const thicknessFactor = 16 / strip.thickness;
+    const rawBend = (strip.currentTemp / 100) * strip.maxBend * strip.sensitivity * expansionFactor * thicknessFactor;
+    const targetBend = Math.max(-2.2, Math.min(2.2, rawBend));
     strip.bend += (targetBend - strip.bend) * 0.14;
 
     const pts = [{ x: strip.x, y: strip.y }];
@@ -770,8 +793,10 @@
     const pts = s.points;
     if (pts.length < 2) return;
     const half = s.thickness * 0.5;
-    const offsetTop = s.brassOnTop ? '#e0a938' : '#7391b5';
-    const offsetBot = s.brassOnTop ? '#7391b5' : '#e0a938';
+    const mHigh = METALS[activePair[0]];
+    const mLow = METALS[activePair[1]];
+    const offsetTop = s.brassOnTop ? mHigh.color : mLow.color;
+    const offsetBot = s.brassOnTop ? mLow.color : mHigh.color;
 
     // Draw two bonded layers along normals
     const drawLayer = (side, color) => {
@@ -1060,6 +1085,15 @@
   if (chkDrift) {
     chkDrift.addEventListener('change', (e) => {
       naturalDrift = e.target.checked;
+    });
+  }
+
+  if (metalPairSelect) {
+    metalPairSelect.addEventListener('change', (e) => {
+      activePair = e.target.value.split('-');
+      const mA = METALS[activePair[0]];
+      const mB = METALS[activePair[1]];
+      showToast(`${mA.name} / ${mB.name} (Δα = ${Math.abs(mA.alpha - mB.alpha).toFixed(1)}×10⁻⁶/°C)`, 2200);
     });
   }
 

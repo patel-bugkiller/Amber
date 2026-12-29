@@ -58,6 +58,10 @@
   };
   let activePair = ['brass', 'steel'];
   let selectedStripIdx = 0;
+  let mirrorRotate = false;
+  let circuitConnected = false;
+  let latchActive = false;
+  let latchProgress = 0; // 0 = locked, 1 = open
 
   // Audio synthesizer (Web Audio API)
   let audioCtx = null;
@@ -401,6 +405,9 @@
     shards = def.shards.map((sh) => ({ ...sh, collected: false, bob: Math.random() * Math.PI * 2 }));
     particles = [];
     levelTime = 0;
+    circuitConnected = false;
+    latchActive = false;
+    latchProgress = 0;
 
     levelBadgeEl.textContent = `Level ${idx + 1} / ${LEVELS.length}`;
     hintTextEl.textContent = def.hint;
@@ -547,13 +554,38 @@
     // Strip rotation controls (Q/E or ArrowUp/ArrowDown) for selected strip
     if (strips[selectedStripIdx]) {
       const sel = strips[selectedStripIdx];
-      if (keys['KeyQ'] || keys['ArrowUp']) {
-        sel.baseAngle = Math.max(-1.45, sel.baseAngle - 1.15 * dt);
-      }
-      if (keys['KeyE'] || keys['ArrowDown']) {
-        sel.baseAngle = Math.min(1.45, sel.baseAngle + 1.15 * dt);
+      let dAngle = 0;
+      if (keys['KeyQ'] || keys['ArrowUp']) dAngle = -1.15 * dt;
+      if (keys['KeyE'] || keys['ArrowDown']) dAngle = 1.15 * dt;
+      if (dAngle !== 0) {
+        sel.baseAngle = Math.max(-1.45, Math.min(1.45, sel.baseAngle + dAngle));
+        if (mirrorRotate) {
+          strips.forEach((s, i) => {
+            if (i !== selectedStripIdx) {
+              s.baseAngle = Math.max(-1.45, Math.min(1.45, s.baseAngle - dAngle));
+            }
+          });
+        }
       }
     }
+
+    // Circuit contact check: when any strip tip nears the level's contact terminal
+    const goalDef = LEVELS[currentLevelIdx].goal;
+    const termX = goalDef.x - 125;
+    const termY = goalDef.y - 35;
+    const wasConnected = circuitConnected;
+    circuitConnected = strips.some((s) => {
+      const tip = s.points[s.points.length - 1];
+      return tip && Math.hypot(tip.x - termX, tip.y - termY) < 42;
+    }) || Math.abs(ambientTemp) >= 55;
+
+    if (circuitConnected && !wasConnected) {
+      latchActive = true;
+      playTone(660, 0.1, 'triangle', 0.08, 990);
+      spawnParticles(termX, termY, '#ffd166', 14, 130);
+      showToast('Circuit CLOSED — Latch Engaged!', 1800);
+    }
+    latchProgress += ((latchActive ? 1 : 0) - latchProgress) * 0.09;
 
     // Update bimetallic strips from ambient + active burners
     for (const s of strips) {
@@ -880,6 +912,48 @@
     ctx.restore();
   }
 
+  function drawCircuitOverlay() {
+    const goalDef = LEVELS[currentLevelIdx].goal;
+    const termX = goalDef.x - 125;
+    const termY = goalDef.y - 35;
+    const latchX = goalDef.x - 52;
+    const latchY = goalDef.y - 50;
+
+    // Conduit wire from terminal to latch
+    ctx.save();
+    ctx.strokeStyle = circuitConnected ? '#ffd166' : 'rgba(154,163,178,0.35)';
+    ctx.lineWidth = circuitConnected ? 3 : 2;
+    if (circuitConnected) {
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 12;
+    }
+    ctx.beginPath();
+    ctx.moveTo(termX, termY);
+    ctx.lineTo(latchX, termY);
+    ctx.lineTo(latchX, latchY);
+    ctx.stroke();
+
+    // Terminal pad
+    ctx.fillStyle = circuitConnected ? '#ffd166' : '#2c3340';
+    ctx.strokeStyle = circuitConnected ? '#fff3b0' : '#6e87a8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(termX, termY, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Latch gate bar (slides up when activated)
+    ctx.shadowBlur = 0;
+    const lift = latchProgress * 38;
+    ctx.fillStyle = latchActive ? '#34d399' : '#d97706';
+    ctx.fillRect(latchX - 5, latchY - 12 - lift, 10, 42);
+    ctx.font = '700 9px sans-serif';
+    ctx.fillStyle = latchActive ? '#6ee7b7' : '#fcd34d';
+    ctx.textAlign = 'center';
+    ctx.fillText(latchActive ? 'LATCH OPEN' : 'LATCH', latchX, latchY - 18 - lift);
+    ctx.restore();
+  }
+
   function drawGoal() {
     const g = LEVELS[currentLevelIdx].goal;
     ctx.save();
@@ -1011,6 +1085,7 @@
     platforms.forEach(drawPlatform);
     strips.forEach(drawBimetallicStrip);
     drawGoal();
+    drawCircuitOverlay();
     drawShards(now / 1000);
     drawOrb();
     drawParticles();
@@ -1192,6 +1267,10 @@
       selectedStripIdx = 0;
     } else if (e.code === 'Digit2' && strips[1]) {
       selectedStripIdx = 1;
+    } else if (e.code === 'KeyM') {
+      mirrorRotate = !mirrorRotate;
+      showToast(`Mirror rotation ${mirrorRotate ? 'ON' : 'OFF'}`, 1400);
+      playTone(mirrorRotate ? 520 : 320, 0.08, 'sine', 0.06);
     }
   });
 

@@ -40,32 +40,101 @@
       </div>
     </header>
 
-    <main id="canvas-wrap">
-      <canvas id="game-canvas" width="1100" height="620"></canvas>
+    <main id="workspace">
+      <div id="canvas-wrap">
+        <canvas id="game-canvas" width="1100" height="620"></canvas>
 
-      <div id="overlay" class="overlay visible">
-        <div class="modal-card">
-          <div class="modal-emblem">
-            <span class="orb-preview"></span>
-          </div>
-          <h2 id="overlay-title">AMBER BIMETALLIC</h2>
-          <p id="overlay-subtitle">
-            Guide the glowing <strong>Amber Orb</strong> into the <strong>Crucible</strong>.<br />
-            Adjust the <strong>Ambient Temperature</strong> or click the <strong>Thermal Burners</strong> to bend the bonded brass &amp; steel strips in real time.
-          </p>
-          <div class="controls-legend">
-            <span><kbd>Slider</kbd> / <kbd>← →</kbd> Heat &amp; Cool</span>
-            <span><kbd>Click</kbd> Toggle Burners</span>
-            <span><kbd>R</kbd> Reset</span>
-            <span><kbd>Space</kbd> Release Orb</span>
-          </div>
-          <div class="modal-actions">
-            <button id="btn-start" class="btn primary large">Begin Experiment</button>
+        <div id="overlay" class="overlay visible">
+          <div class="modal-card">
+            <div class="modal-emblem">
+              <span class="orb-preview"></span>
+            </div>
+            <h2 id="overlay-title">AMBER BIMETALLIC</h2>
+            <p id="overlay-subtitle">
+              Guide the glowing <strong>Amber Orb</strong> into the <strong>Crucible</strong>.<br />
+              Adjust the <strong>Ambient Temperature</strong> or click the <strong>Thermal Burners</strong> to bend the bonded brass &amp; steel strips in real time.
+            </p>
+            <div class="controls-legend">
+              <span><kbd>Slider</kbd> / <kbd>← →</kbd> Heat &amp; Cool</span>
+              <span><kbd>Click</kbd> Toggle Burners</span>
+              <span><kbd>R</kbd> Reset</span>
+              <span><kbd>Space</kbd> Release Orb</span>
+            </div>
+            <div class="modal-actions">
+              <button id="btn-start" class="btn primary large">Begin Experiment</button>
+            </div>
           </div>
         </div>
+
+        <div id="toast" class="toast" aria-live="polite"></div>
       </div>
 
-      <div id="toast" class="toast" aria-live="polite"></div>
+      <aside id="control-panel" aria-label="Thermal Control Console">
+        <section class="panel-card meter-card">
+          <div class="panel-header">
+            <span class="panel-title">TEMP METER</span>
+            <span id="meter-status" class="meter-status neutral">NEUTRAL</span>
+          </div>
+          <div class="meter-body">
+            <div class="thermometer-wrap">
+              <div class="thermometer-tube">
+                <div id="meter-fill" class="thermometer-fill"></div>
+              </div>
+              <div class="thermometer-bulb" id="meter-bulb"></div>
+            </div>
+            <div class="meter-scale">
+              <span>120°C</span>
+              <span>70°C</span>
+              <span>20°C</span>
+              <span>-30°C</span>
+              <span>-80°C</span>
+            </div>
+            <div class="meter-presets">
+              <button class="preset-btn cool" data-temp="-80" title="Cryo (-60°C)">Cryo</button>
+              <button class="preset-btn" data-temp="0" title="Neutral (20°C)">20°C</button>
+              <button class="preset-btn warm" data-temp="50" title="Warm (70°C)">70°C</button>
+              <button class="preset-btn hot" data-temp="100" title="Peak (120°C)">Max</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-card circuit-card">
+          <div class="panel-header">
+            <span class="panel-title">CIRCUIT DIAGRAM</span>
+            <span id="circuit-state" class="circuit-state">OPEN</span>
+          </div>
+          <svg id="circuit-svg" viewBox="0 0 220 120" role="img" aria-label="Bimetallic thermal circuit diagram">
+            <path d="M24 92 L24 32 L72 32" class="wire" id="wire-left" />
+            <path d="M148 32 L196 32 L196 92 L24 92" class="wire" id="wire-right" />
+            <g class="component">
+              <rect x="14" y="54" width="20" height="16" rx="2" fill="#171b22" />
+              <line x1="16" y1="58" x2="32" y2="58" stroke="#ffd166" stroke-width="2.5" />
+              <line x1="20" y1="66" x2="28" y2="66" stroke="#d4a03a" stroke-width="2" />
+              <text x="24" y="49" class="svg-label">DC</text>
+            </g>
+            <circle cx="72" cy="32" r="4.5" fill="#d4a03a" stroke="#171b22" stroke-width="1.5" />
+            <circle cx="148" cy="32" r="4.5" fill="#6e87a8" stroke="#171b22" stroke-width="1.5" />
+            <path id="circuit-arm" d="M72 32 Q110 18 148 22" class="bimetallic-arm" />
+            <g transform="translate(110, 92)">
+              <circle cx="0" cy="0" r="13" class="load-bulb" id="circuit-bulb" />
+              <text x="0" y="3.5" class="svg-label" id="circuit-symbol">⚡</text>
+            </g>
+            <text x="110" y="13" class="svg-label">BIMETAL SWITCH</text>
+            <text x="110" y="116" class="svg-label">THERMAL COIL</text>
+          </svg>
+        </section>
+
+        <section class="panel-card controls-card">
+          <div class="panel-header">
+            <span class="panel-title">CONTROLS</span>
+          </div>
+          <div class="action-grid">
+            <button id="btn-release" class="btn primary">Release Orb</button>
+            <button id="btn-pause" class="btn secondary">Pause</button>
+          </div>
+          <div id="strip-telemetry" class="strip-telemetry"></div>
+        </section>
+      </aside>
     </main>
 
     <footer id="footer-bar">

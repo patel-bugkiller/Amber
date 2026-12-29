@@ -22,6 +22,19 @@
   const hintTextEl = document.getElementById('hint-text');
   const levelDotsEl = document.getElementById('level-dots');
   const toastEl = document.getElementById('toast');
+  const meterFill = document.getElementById('meter-fill');
+  const meterBulb = document.getElementById('meter-bulb');
+  const meterStatus = document.getElementById('meter-status');
+  const circuitArm = document.getElementById('circuit-arm');
+  const circuitBulb = document.getElementById('circuit-bulb');
+  const circuitState = document.getElementById('circuit-state');
+  const wireLeft = document.getElementById('wire-left');
+  const wireRight = document.getElementById('wire-right');
+  const btnRelease = document.getElementById('btn-release');
+  const btnPause = document.getElementById('btn-pause');
+  const stripTelemetry = document.getElementById('strip-telemetry');
+  const presetBtns = document.querySelectorAll('.preset-btn');
+  let paused = false;
 
   // Audio synthesizer (Web Audio API)
   let audioCtx = null;
@@ -272,13 +285,65 @@
     const celsius = Math.round(20 + ambientTemp);
     tempValue.textContent = `${celsius}°C`;
     tempSlider.value = Math.round(ambientTemp);
+
+    const pct = Math.max(4, Math.min(100, (ambientTemp + 100) / 2));
+    if (meterFill) meterFill.style.height = `${pct}%`;
+
     if (ambientTemp > 20) {
       tempValue.style.color = '#ff8552';
+      if (meterFill) meterFill.style.background = 'linear-gradient(180deg, #ff6b35, #f59e0b)';
+      if (meterBulb) meterBulb.style.boxShadow = '0 0 18px rgba(255, 107, 53, 0.8)';
+      if (meterStatus) {
+        meterStatus.textContent = 'HEATED';
+        meterStatus.className = 'meter-status hot';
+      }
     } else if (ambientTemp < -20) {
       tempValue.style.color = '#60cdf9';
+      if (meterFill) meterFill.style.background = 'linear-gradient(180deg, #38bdf8, #0ea5e9)';
+      if (meterBulb) meterBulb.style.boxShadow = '0 0 18px rgba(56, 189, 248, 0.8)';
+      if (meterStatus) {
+        meterStatus.textContent = 'COOLED';
+        meterStatus.className = 'meter-status cool';
+      }
     } else {
       tempValue.style.color = '#f3ede0';
+      if (meterFill) meterFill.style.background = 'linear-gradient(180deg, #ffd166, #f59e0b)';
+      if (meterBulb) meterBulb.style.boxShadow = '0 0 14px rgba(245, 158, 11, 0.5)';
+      if (meterStatus) {
+        meterStatus.textContent = 'NEUTRAL';
+        meterStatus.className = 'meter-status neutral';
+      }
     }
+
+    if (circuitArm) {
+      const tipY = 32 - (ambientTemp / 100) * 14;
+      const ctrlY = 32 - (ambientTemp / 100) * 20;
+      const closed = Math.abs(ambientTemp) >= 35;
+      circuitArm.setAttribute('d', `M72 32 Q110 ${ctrlY.toFixed(1)} 148 ${closed ? 32 : tipY.toFixed(1)}`);
+      const isHeat = ambientTemp > 0;
+      if (wireLeft && wireRight && circuitBulb && circuitState) {
+        wireLeft.className.baseVal = closed ? (isHeat ? 'wire active-heat' : 'wire active-cool') : 'wire';
+        wireRight.className.baseVal = closed ? (isHeat ? 'wire active-heat' : 'wire active-cool') : 'wire';
+        circuitBulb.className.baseVal = closed ? (isHeat ? 'load-bulb on-heat' : 'load-bulb on-cool') : 'load-bulb';
+        circuitState.textContent = closed ? 'CLOSED' : 'OPEN';
+        circuitState.className = closed ? 'circuit-state closed' : 'circuit-state';
+      }
+    }
+  }
+
+  function updateStripTelemetry() {
+    if (!stripTelemetry) return;
+    stripTelemetry.innerHTML = strips
+      .map((s, i) => {
+        const c = Math.round(20 + s.currentTemp);
+        const pct = Math.max(0, Math.min(100, (s.currentTemp + 100) / 2));
+        const orient = s.brassOnTop ? 'Brass↑' : 'Steel↑';
+        return `<div class="strip-row">
+          <div class="strip-row-head"><span>Strip ${i + 1} (${orient})</span><span>${c}°C</span></div>
+          <div class="strip-bar-bg"><div class="strip-bar-fill" style="width:${pct.toFixed(0)}%"></div></div>
+        </div>`;
+      })
+      .join('');
   }
 
   function loadLevel(idx) {
@@ -470,7 +535,7 @@
       if (p.life <= 0) particles.splice(i, 1);
     }
 
-    if (mode !== 'playing') return;
+    if (mode !== 'playing' || paused) return;
 
     if (orbReleased) {
       levelTime += dt;
@@ -864,6 +929,7 @@
     lastFrameTime = now;
 
     stepPhysics(dt);
+    updateStripTelemetry();
 
     drawBackground();
     burners.forEach(drawBurner);
@@ -911,6 +977,37 @@
     ambientTemp = Number(e.target.value);
     updateTempUI();
   });
+
+  presetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ensureAudio();
+      ambientTemp = Number(btn.dataset.temp);
+      updateTempUI();
+      playTone(ambientTemp > 0 ? 360 : ambientTemp < 0 ? 520 : 280, 0.08, 'sine', 0.05);
+    });
+  });
+
+  if (btnRelease) {
+    btnRelease.addEventListener('click', () => {
+      ensureAudio();
+      if (mode === 'title') {
+        mode = 'playing';
+        overlay.classList.remove('visible');
+      }
+      if (!orbReleased && mode === 'playing') {
+        orbReleased = true;
+        playTone(392, 0.1, 'sine', 0.07, 523);
+      }
+    });
+  }
+
+  if (btnPause) {
+    btnPause.addEventListener('click', () => {
+      paused = !paused;
+      btnPause.textContent = paused ? 'Resume' : 'Pause';
+      showToast(paused ? 'Paused' : 'Resumed', 1200);
+    });
+  }
 
   canvas.addEventListener('click', (e) => {
     ensureAudio();

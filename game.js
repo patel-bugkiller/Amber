@@ -17,6 +17,7 @@
   const tempSlider = document.getElementById('temp-slider');
   const tempValue = document.getElementById('temp-value');
   const shardCountEl = document.getElementById('shard-count');
+  const scoreValueEl = document.getElementById('score-value');
   const timerValueEl = document.getElementById('timer-value');
   const levelBadgeEl = document.getElementById('level-badge');
   const hintTextEl = document.getElementById('hint-text');
@@ -64,6 +65,10 @@
   let latchProgress = 0; // 0 = locked, 1 = open
   let resinDrops = [];
   let resinTimer = 0;
+  let score = 0;
+  let accuracyTicks = 0;
+  let totalTicks = 0;
+  let resinHits = 0;
 
   // Audio synthesizer (Web Audio API)
   let audioCtx = null;
@@ -502,6 +507,11 @@
     particles = [];
     resinDrops = [];
     resinTimer = 2.0;
+    score = 0;
+    accuracyTicks = 0;
+    totalTicks = 0;
+    resinHits = 0;
+    if (scoreValueEl) scoreValueEl.textContent = '0';
     levelTime = 0;
     circuitConnected = false;
     latchActive = false;
@@ -681,9 +691,11 @@
 
     if (circuitConnected && !wasConnected) {
       latchActive = true;
+      score += 300;
+      if (scoreValueEl) scoreValueEl.textContent = String(score);
       playTone(660, 0.1, 'triangle', 0.08, 990);
       spawnParticles(termX, termY, '#ffd166', 14, 130);
-      showToast('Circuit CLOSED — Latch Engaged!', 1800);
+      showToast('Circuit CLOSED — Latch Engaged! (+300)', 1800);
     }
     latchProgress += ((latchActive ? 1 : 0) - latchProgress) * 0.09;
 
@@ -748,6 +760,7 @@
         for (const s of strips) {
           if (s.points.some((pt) => Math.hypot(d.x - pt.x, d.y - pt.y) < s.thickness * 0.75 + d.r)) {
             s.resinLoad = Math.min(1, (s.resinLoad || 0) + 0.24);
+            resinHits++;
             spawnParticles(d.x, d.y, '#d97706', 8, 90);
             playTone(190, 0.08, 'sine', 0.04, 120);
             hit = true;
@@ -780,6 +793,14 @@
     if (orbReleased) {
       levelTime += dt;
       timerValueEl.textContent = formatTime(levelTime);
+
+      // Accuracy tracking: reward staying near targetTemp or maintaining clean control
+      totalTicks++;
+      const lvl = LEVELS[currentLevelIdx];
+      const onTarget = typeof lvl.targetTemp === 'number'
+        ? Math.abs(ambientTemp - lvl.targetTemp) <= 35
+        : circuitConnected || Math.abs(ambientTemp) >= 10;
+      if (onTarget) accuracyTicks++;
 
       const subSteps = 4;
       const subDt = dt / subSteps;
@@ -837,6 +858,8 @@
         if (sh.collected) continue;
         if (Math.hypot(orb.x - sh.x, orb.y - sh.y) < orb.r + sh.r + 6) {
           sh.collected = true;
+          score += 250;
+          if (scoreValueEl) scoreValueEl.textContent = String(score);
           playShard();
           spawnParticles(sh.x, sh.y, '#ffd166', 14, 140);
           const count = shards.filter((s) => s.collected).length;
@@ -854,26 +877,40 @@
       ) {
         mode = 'won';
         completedLevels.add(currentLevelIdx);
+        const timeBonus = Math.max(0, Math.round((45 - levelTime) * 15));
+        const collected = shards.filter((s) => s.collected).length;
+        const acc = totalTicks > 0 ? Math.max(0, Math.min(100, Math.round((accuracyTicks / totalTicks) * 100 - resinHits * 4))) : 100;
+        score += 500 + timeBonus;
+        if (scoreValueEl) scoreValueEl.textContent = String(score);
         playWin();
         spawnParticles(goal.x, goal.y - 10, '#34d399', 26, 200);
         spawnParticles(goal.x, goal.y - 10, '#ffd166', 20, 180);
         renderLevelDots();
+        overlayTitle.textContent = currentLevelIdx < LEVELS.length - 1 ? `LEVEL ${currentLevelIdx + 1} CLEARED!` : 'EXPERIMENT COMPLETE';
+        overlaySubtitle.innerHTML =
+          `Score: <strong>${score}</strong> &nbsp;·&nbsp; Time: <strong>${formatTime(levelTime)}</strong><br />` +
+          `Shards: <strong>${collected} / ${shards.length}</strong> &nbsp;·&nbsp; Accuracy: <strong>${acc}%</strong>`;
         if (currentLevelIdx < LEVELS.length - 1) {
           btnNext.hidden = false;
-          showToast('Crucible reached! Press Next Level →', 3500);
+          btnStart.textContent = 'Next Level →';
         } else {
-          overlayTitle.textContent = 'EXPERIMENT COMPLETE';
-          overlaySubtitle.innerHTML = 'You mastered all <strong>Amber Bimetallic</strong> thermal puzzles!<br />More chambers &amp; physics gadgets coming soon.';
           btnStart.textContent = 'Play Again';
-          overlay.classList.add('visible');
         }
+        overlay.classList.add('visible');
       }
 
       // Fall out check
       if (orb.y - orb.r > H + 40) {
         mode = 'lost';
         playFail();
-        showToast('Orb lost! Press R or click Reset to try again.', 3000);
+        const collected = shards.filter((s) => s.collected).length;
+        const acc = totalTicks > 0 ? Math.max(0, Math.min(100, Math.round((accuracyTicks / totalTicks) * 100 - resinHits * 5))) : 0;
+        overlayTitle.textContent = 'ORB LOST';
+        overlaySubtitle.innerHTML =
+          `Score: <strong>${score}</strong> &nbsp;·&nbsp; Time: <strong>${formatTime(levelTime)}</strong><br />` +
+          `Shards: <strong>${collected} / ${shards.length}</strong> &nbsp;·&nbsp; Accuracy: <strong>${acc}%</strong>`;
+        btnStart.textContent = 'Retry Level';
+        overlay.classList.add('visible');
       }
     }
   }
@@ -1275,6 +1312,10 @@
     if (btnStart.textContent === 'Play Again') {
       completedLevels.clear();
       loadLevel(0);
+    } else if (btnStart.textContent === 'Next Level →' && currentLevelIdx < LEVELS.length - 1) {
+      loadLevel(currentLevelIdx + 1);
+    } else if (btnStart.textContent === 'Retry Level') {
+      loadLevel(currentLevelIdx);
     } else {
       mode = 'playing';
       overlay.classList.remove('visible');

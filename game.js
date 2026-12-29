@@ -268,20 +268,49 @@
         const d = resinDrops[i];
         d.y += d.vy * dt;
         let hit = false;
+
+        // 1. Accurate collision against curved bimetallic strips (quadratic Bezier sampling)
         for (const s of strips) {
-          if (d.x >= s.x - 10 && d.x <= s.x + s.len + 10 && Math.abs(d.y - s.y) < 18) {
-            s.hardening = Math.min(100, s.hardening + 25);
-            spawnSparks(d.x, d.y, '#d97706', 10);
-            tone(180, 0.12, 'sawtooth', 0.05, 110);
-            hit = true;
-            if (s.hardening >= 100) {
-              state = 'defeat';
-              defeatReason.textContent = `${s.name} permanently hardened by amber resin (100%).`;
-              showMenu('defeat');
-              return;
+          const rad = (s.bendDeg * Math.PI) / 180;
+          const expandedLen = s.len * (1 + Math.max(0, (s.temp - 20) / 200) * 0.08);
+          const endX = s.x + Math.cos(-rad * 0.45) * expandedLen;
+          const endY = s.y + Math.sin(-rad * 0.45) * expandedLen;
+          const midX = s.x + expandedLen * 0.5;
+          const midY = s.y - Math.sin(rad) * 44;
+
+          for (let step = 0; step <= 10; step++) {
+            const t = step / 10;
+            const omt = 1 - t;
+            const px = omt * omt * s.x + 2 * omt * t * midX + t * t * endX;
+            const py = omt * omt * s.y + 2 * omt * t * midY + t * t * endY;
+            if (Math.hypot(d.x - px, d.y - py) < d.r + 12) {
+              s.hardening = Math.min(100, s.hardening + 25);
+              spawnSparks(px, py, '#d97706', 10);
+              tone(180, 0.12, 'sawtooth', 0.05, 110);
+              hit = true;
+              if (s.hardening >= 100) {
+                state = 'defeat';
+                defeatReason.textContent = `${s.name} permanently hardened by amber resin (100%).`;
+                showMenu('defeat');
+                return;
+              }
+              break;
             }
           }
+          if (hit) break;
         }
+
+        // 2. Collision against Mirror M1 & Light Sensor/Emitter housings
+        if (!hit && Math.hypot(d.x - mirror.x, d.y - mirror.y) < d.r + 42) {
+          spawnSparks(d.x, d.y, '#9be2ff', 8);
+          tone(520, 0.07, 'triangle', 0.04, 340);
+          hit = true;
+        }
+        if (!hit && Math.hypot(d.x - level.sensor.x, d.y - level.sensor.y) < d.r + 24) {
+          spawnSparks(d.x, d.y, '#ffd166', 8);
+          hit = true;
+        }
+
         if (hit || d.y > H + 20) resinDrops.splice(i, 1);
       }
     }

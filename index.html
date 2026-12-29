@@ -126,8 +126,25 @@
 
         <section class="panel-card controls-card">
           <div class="panel-header">
-            <span class="panel-title">CONTROLS</span>
+            <span class="panel-title">THERMAL SYSTEM</span>
+            <span id="temp-rate" class="temp-rate">0.0°C/s</span>
           </div>
+          <div class="thermal-buttons">
+            <button id="btn-heat" class="btn thermal heat" title="Hold to Heat (H)">🔥 Heat</button>
+            <button id="btn-cool" class="btn thermal cool" title="Hold to Cool (C)">❄️ Cool</button>
+          </div>
+          <div class="rate-row">
+            <span class="rate-label">POWER</span>
+            <div class="rate-pills">
+              <button class="rate-btn" data-rate="30">Low</button>
+              <button class="rate-btn active" data-rate="65">Med</button>
+              <button class="rate-btn" data-rate="115">High</button>
+            </div>
+          </div>
+          <label class="drift-toggle">
+            <input type="checkbox" id="chk-drift" checked />
+            <span>Natural cooling drift (→ 20°C)</span>
+          </label>
           <div class="action-grid">
             <button id="btn-release" class="btn primary">Release Orb</button>
             <button id="btn-pause" class="btn secondary">Pause</button>

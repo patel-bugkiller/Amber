@@ -403,6 +403,94 @@ html, body {
   margin-bottom: 10px;
 }
 
+.temp-rate {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.thermal-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.btn.thermal {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  padding: 9px 10px;
+  font-size: 0.82rem;
+}
+
+.btn.thermal.heat.active,
+.btn.thermal.heat:hover {
+  background: rgba(255, 107, 53, 0.25);
+  border-color: var(--heat);
+  color: #ffd3bf;
+  box-shadow: 0 0 12px rgba(255, 107, 53, 0.35);
+}
+
+.btn.thermal.cool.active,
+.btn.thermal.cool:hover {
+  background: rgba(56, 189, 248, 0.25);
+  border-color: var(--cool);
+  color: #ccefff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
+.rate-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.rate-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.rate-pills {
+  display: flex;
+  gap: 4px;
+}
+
+.rate-btn {
+  padding: 3px 8px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.rate-btn.active {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: var(--amber);
+  color: var(--amber-bright);
+}
+
+.drift-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+
+.drift-toggle input {
+  accent-color: var(--amber);
+}
+
 .strip-telemetry {
   display: flex;
   flex-direction: column;

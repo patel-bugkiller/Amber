@@ -34,7 +34,18 @@
   const btnPause = document.getElementById('btn-pause');
   const stripTelemetry = document.getElementById('strip-telemetry');
   const presetBtns = document.querySelectorAll('.preset-btn');
+  const btnHeat = document.getElementById('btn-heat');
+  const btnCool = document.getElementById('btn-cool');
+  const tempRateEl = document.getElementById('temp-rate');
+  const chkDrift = document.getElementById('chk-drift');
+  const rateBtns = document.querySelectorAll('.rate-btn');
   let paused = false;
+  let heatingHeld = false;
+  let coolingHeld = false;
+  let thermalPower = 65;
+  let naturalDrift = true;
+  let lastAmbientTemp = 0;
+  let tempRate = 0;
 
   // Audio synthesizer (Web Audio API)
   let audioCtx = null;
@@ -482,15 +493,31 @@
   }
 
   function stepPhysics(dt) {
-    // Keyboard temperature adjustment
-    if (keys['ArrowRight'] || keys['KeyD']) {
-      ambientTemp = Math.min(100, ambientTemp + 85 * dt);
-      updateTempUI();
+    lastAmbientTemp = ambientTemp;
+
+    // Keyboard & button heating/cooling controls
+    const heatActive = heatingHeld || keys['ArrowRight'] || keys['KeyD'] || keys['KeyH'];
+    const coolActive = coolingHeld || keys['ArrowLeft'] || keys['KeyA'] || keys['KeyC'];
+
+    if (heatActive && !coolActive) {
+      ambientTemp = Math.min(100, ambientTemp + thermalPower * dt);
+    } else if (coolActive && !heatActive) {
+      ambientTemp = Math.max(-100, ambientTemp - thermalPower * dt);
+    } else if (naturalDrift && Math.abs(ambientTemp) > 0.2) {
+      // Natural drift toward 0 (20°C room temperature)
+      const driftRate = 7.5;
+      ambientTemp -= Math.sign(ambientTemp) * Math.min(Math.abs(ambientTemp), driftRate * dt);
     }
-    if (keys['ArrowLeft'] || keys['KeyA']) {
-      ambientTemp = Math.max(-100, ambientTemp - 85 * dt);
-      updateTempUI();
+
+    tempRate = dt > 0 ? (ambientTemp - lastAmbientTemp) / dt : 0;
+    if (tempRateEl) {
+      const sign = tempRate > 0.15 ? '+' : '';
+      tempRateEl.textContent = `${sign}${tempRate.toFixed(1)}°C/s`;
+      tempRateEl.style.color = tempRate > 0.5 ? '#ff8552' : tempRate < -0.5 ? '#60cdf9' : '#9aa3b2';
     }
+    if (btnHeat) btnHeat.classList.toggle('active', heatActive);
+    if (btnCool) btnCool.classList.toggle('active', coolActive);
+    updateTempUI();
 
     // Update bimetallic strips from ambient + active burners
     for (const s of strips) {
@@ -1006,6 +1033,33 @@
       paused = !paused;
       btnPause.textContent = paused ? 'Resume' : 'Pause';
       showToast(paused ? 'Paused' : 'Resumed', 1200);
+    });
+  }
+
+  // Hold-to-heat / hold-to-cool button bindings
+  const bindHold = (el, setter) => {
+    if (!el) return;
+    const on = (e) => { e.preventDefault(); ensureAudio(); setter(true); };
+    const off = () => setter(false);
+    el.addEventListener('mousedown', on);
+    el.addEventListener('touchstart', on, { passive: false });
+    window.addEventListener('mouseup', off);
+    window.addEventListener('touchend', off);
+    el.addEventListener('mouseleave', off);
+  };
+  bindHold(btnHeat, (v) => { heatingHeld = v; });
+  bindHold(btnCool, (v) => { coolingHeld = v; });
+
+  rateBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      thermalPower = Number(btn.dataset.rate);
+      rateBtns.forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  if (chkDrift) {
+    chkDrift.addEventListener('change', (e) => {
+      naturalDrift = e.target.checked;
     });
   }
 

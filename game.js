@@ -62,6 +62,20 @@
     osc.stop(t + dur);
   }
 
+  // Metals catalog with real linear thermal expansion coefficients (10^-6 / °C)
+  const METALS = {
+    brass:    { name: 'Brass',    alpha: 19.0, color: '#e0a938' },
+    steel:    { name: 'Steel',    alpha: 12.0, color: '#6e87a8' },
+    copper:   { name: 'Copper',   alpha: 16.5, color: '#d97a4b' },
+    aluminum: { name: 'Alum',     alpha: 23.1, color: '#c4d0dc' },
+    invar:    { name: 'Invar',    alpha: 1.2,  color: '#8898b0' },
+  };
+  const METAL_PAIRS = [
+    ['brass', 'steel'],      // Δα = 7.0
+    ['aluminum', 'invar'],   // Δα = 21.9
+    ['copper', 'steel'],     // Δα = 4.5
+  ];
+
   // Level Definitions
   const LEVELS = [
     {
@@ -70,7 +84,7 @@
       objective: 'Heat Strip A to 120°C (±8°C) and rotate Mirror M1 to 45° to engage both latches.',
       hasResin: false,
       strips: [
-        { name: 'Strip A', x: 250, y: 430, len: 250, temp: 25, target: 120, tol: 8, hardening: 0 },
+        { name: 'Strip A', x: 250, y: 430, len: 250, temp: 25, target: 120, tol: 8, hardening: 0, pairIdx: 0 },
       ],
       mirror: { name: 'M1', x: 760, y: 210, angle: 0, targetAngle: 45 },
       emitter: { x: 140, y: 210 },
@@ -82,8 +96,8 @@
       objective: 'Heat Strip A (140°C ±6°C) & Strip B (95°C ±6°C), align Mirror M1 to 45°, avoid resin drips.',
       hasResin: true,
       strips: [
-        { name: 'Strip A', x: 210, y: 450, len: 230, temp: 25, target: 140, tol: 6, hardening: 0 },
-        { name: 'Strip B', x: 460, y: 520, len: 210, temp: 25, target: 95, tol: 6, hardening: 0 },
+        { name: 'Strip A', x: 210, y: 450, len: 230, temp: 25, target: 140, tol: 6, hardening: 0, pairIdx: 1 },
+        { name: 'Strip B', x: 460, y: 520, len: 210, temp: 25, target: 95, tol: 6, hardening: 0, pairIdx: 2 },
       ],
       mirror: { name: 'M1', x: 840, y: 200, angle: 90, targetAngle: 45 },
       emitter: { x: 140, y: 200 },
@@ -210,9 +224,12 @@
       }
     }
 
-    // Update bimetallic strip bending
+    // Update bimetallic strip bending scaled by differential expansion (Δα)
     for (const s of strips) {
-      const targetBend = ((s.temp - 20) / 140) * 52;
+      const [topKey, botKey] = METAL_PAIRS[s.pairIdx || 0];
+      const deltaAlpha = Math.abs(METALS[topKey].alpha - METALS[botKey].alpha);
+      const expansionFactor = deltaAlpha / 7.0; // Brass/Steel normalized to 1.0
+      const targetBend = ((s.temp - 20) / 140) * 52 * Math.min(1.6, Math.max(0.6, expansionFactor));
       s.bendDeg += (targetBend - s.bendDeg) * Math.min(1, dt * 8);
     }
 
@@ -394,17 +411,21 @@
       const midX = s.x + s.len * 0.5;
       const midY = s.y - Math.sin(rad) * 44;
 
-      // Brass (top) & Steel (bottom) curved layers
+      // Bonded top/bottom metal curved layers using real metal colors
+      const [topKey, botKey] = METAL_PAIRS[s.pairIdx || 0];
+      const mTop = METALS[topKey];
+      const mBot = METALS[botKey];
+      const deltaAlpha = Math.abs(mTop.alpha - mBot.alpha).toFixed(1);
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineWidth = 10;
-      ctx.strokeStyle = '#e0a938';
+      ctx.strokeStyle = mTop.color;
       ctx.beginPath();
       ctx.moveTo(s.x, s.y - 5);
       ctx.quadraticCurveTo(midX, midY - 5, endX, endY - 5);
       ctx.stroke();
 
-      ctx.strokeStyle = '#6e87a8';
+      ctx.strokeStyle = mBot.color;
       ctx.beginPath();
       ctx.moveTo(s.x, s.y + 5);
       ctx.quadraticCurveTo(midX, midY + 5, endX, endY + 5);
@@ -443,7 +464,7 @@
       ctx.font = '700 11px sans-serif';
       ctx.fillStyle = ok ? '#6ee7b7' : '#ffd166';
       ctx.textAlign = 'left';
-      ctx.fillText(`${s.name}: ${Math.round(s.temp)}°C / ${s.target}°C ±${s.tol}°`, s.x, s.y + 38);
+      ctx.fillText(`${s.name} [${mTop.name}/${mBot.name} Δα ${deltaAlpha}]: ${Math.round(s.temp)}°C / ${s.target}°C ±${s.tol}°`, s.x, s.y + 38);
       ctx.restore();
 
       // Target latch pad near optimal bend
@@ -521,6 +542,10 @@
       updateHUD();
     } else if (e.code === 'Space' || e.code === 'KeyE') {
       rotateMirror();
+    } else if (e.code === 'KeyM' && selectedIdx < strips.length) {
+      strips[selectedIdx].pairIdx = ((strips[selectedIdx].pairIdx || 0) + 1) % METAL_PAIRS.length;
+      tone(520, 0.07, 'sine', 0.06);
+      updateHUD();
     } else if (e.code === 'KeyR') {
       startLevel(currentLevelIdx);
     }

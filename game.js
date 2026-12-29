@@ -601,6 +601,34 @@
 
     // Animated Temperature Gauge with Target Zone Arc
     drawTempGauge();
+
+    // Interactive Tutorial Banner (Level 1 only)
+    if (state === 'playing' && currentLevelIdx === 0) {
+      drawTutorialBanner();
+    }
+  }
+
+  function drawTutorialBanner() {
+    let stepText = 'STEP 1/3: Hold [W / ↑] to heat Strip A into the green zone (120°C ±8°C).';
+    if (isStripCorrect(strips[0]) && selectedIdx !== strips.length && !isMirrorAligned()) {
+      stepText = 'STEP 2/3: Nice! Press [D] or click Mirror M1 to select it.';
+    } else if (isStripCorrect(strips[0]) && !isMirrorAligned()) {
+      stepText = 'STEP 3/3: Press [Space / E] or click Mirror M1 to rotate it to 45°!';
+    }
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 13, 8, 0.88)';
+    ctx.strokeStyle = 'rgba(245, 179, 66, 0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(28, H - 62, 620, 42, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = '700 13px sans-serif';
+    ctx.fillStyle = '#ffd166';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`💡 ${stepText}`, 44, H - 41);
+    ctx.restore();
   }
 
   function drawTempGauge() {

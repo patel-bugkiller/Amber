@@ -62,6 +62,8 @@
   let circuitConnected = false;
   let latchActive = false;
   let latchProgress = 0; // 0 = locked, 1 = open
+  let resinDrops = [];
+  let resinTimer = 0;
 
   // Audio synthesizer (Web Audio API)
   let audioCtx = null;
@@ -462,8 +464,9 @@
         const deg = Math.round((s.bend * 180) / Math.PI);
         const orient = s.brassOnTop ? `${mA.name}↑` : `${mB.name}↑`;
         const selMark = i === selectedStripIdx ? ' ★' : '';
+        const resinTag = s.resinLoad > 0.05 ? ` · 🫗${Math.round(s.resinLoad * 100)}%` : '';
         return `<div class="strip-row">
-          <div class="strip-row-head"><span>Strip ${i + 1}${selMark} (${orient} · Δα ${deltaAlpha})</span><span>${c}°C · ${deg}°</span></div>
+          <div class="strip-row-head"><span>Strip ${i + 1}${selMark} (${orient} · Δα ${deltaAlpha})${resinTag}</span><span>${c}°C · ${deg}°</span></div>
           <div class="strip-bar-bg"><div class="strip-bar-fill" style="width:${pct.toFixed(0)}%"></div></div>
         </div>`;
       })
@@ -490,12 +493,15 @@
       ...s,
       currentTemp: ambientTemp,
       bend: 0,
+      resinLoad: 0, // 0..1 hardened resin coating that restricts bending
       prevPoints: [],
       points: [],
     }));
     burners = def.burners.map((b) => ({ ...b }));
     shards = def.shards.map((sh) => ({ ...sh, collected: false, bob: Math.random() * Math.PI * 2 }));
     particles = [];
+    resinDrops = [];
+    resinTimer = 2.0;
     levelTime = 0;
     circuitConnected = false;
     latchActive = false;
@@ -534,8 +540,10 @@
     const expansionFactor = deltaAlpha / 7.0;
     const thicknessFactor = 16 / strip.thickness;
     const rawBend = (strip.currentTemp / 100) * strip.maxBend * strip.sensitivity * expansionFactor * thicknessFactor;
-    const targetBend = Math.max(-2.2, Math.min(2.2, rawBend));
-    strip.bend += (targetBend - strip.bend) * 0.14;
+    const flexibility = Math.max(0.18, 1 - (strip.resinLoad || 0) * 0.82);
+    const targetBend = Math.max(-2.2, Math.min(2.2, rawBend * flexibility));
+    const responseRate = 0.14 * flexibility;
+    strip.bend += (targetBend - strip.bend) * responseRate;
 
     const pts = [{ x: strip.x, y: strip.y }];
     let angle = strip.baseAngle;
@@ -710,6 +718,51 @@
           maxLife: 0.8,
           color: b.mode === 'heat' ? '#ff6b35' : '#38bdf8',
         });
+      }
+    }
+
+    // Falling resin hazard (active from level 2 onward, or gentle drip in level 1)
+    if (mode === 'playing' && !paused) {
+      resinTimer -= dt;
+      const interval = Math.max(1.4, 3.6 - currentLevelIdx * 0.45);
+      if (resinTimer <= 0) {
+        resinTimer = interval;
+        const targetStrip = strips[Math.floor(Math.random() * strips.length)];
+        if (targetStrip && targetStrip.points.length > 2) {
+          const idx = 2 + Math.floor(Math.random() * (targetStrip.points.length - 3));
+          const pt = targetStrip.points[idx];
+          resinDrops.push({
+            x: pt.x + (Math.random() - 0.5) * 30,
+            y: 12,
+            vy: 60 + Math.random() * 40,
+            r: 6 + Math.random() * 3,
+          });
+        }
+      }
+
+      for (let i = resinDrops.length - 1; i >= 0; i--) {
+        const d = resinDrops[i];
+        d.vy += 320 * dt;
+        d.y += d.vy * dt;
+        let hit = false;
+        for (const s of strips) {
+          if (s.points.some((pt) => Math.hypot(d.x - pt.x, d.y - pt.y) < s.thickness * 0.75 + d.r)) {
+            s.resinLoad = Math.min(1, (s.resinLoad || 0) + 0.24);
+            spawnParticles(d.x, d.y, '#d97706', 8, 90);
+            playTone(190, 0.08, 'sine', 0.04, 120);
+            hit = true;
+            break;
+          }
+        }
+        if (hit || d.y > H + 20) resinDrops.splice(i, 1);
+      }
+
+      // Strong heat softens and clears hardened resin
+      for (const s of strips) {
+        if (s.resinLoad > 0 && s.currentTemp > 45) {
+          const meltRate = ((s.currentTemp - 45) / 55) * 0.14;
+          s.resinLoad = Math.max(0, s.resinLoad - meltRate * dt);
+        }
       }
     }
 
@@ -970,6 +1023,21 @@
     drawLayer(-1, offsetTop);
     drawLayer(1, offsetBot);
 
+    // Hardened amber resin crust overlay
+    if (s.resinLoad > 0.04) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(217, 119, 6, ${0.35 + s.resinLoad * 0.55})`;
+      ctx.lineWidth = s.thickness + 6 * s.resinLoad;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let i = 1; i < pts.length - 1; i++) {
+        if (i === 1) ctx.moveTo(pts[i].x, pts[i].y);
+        else ctx.lineTo(pts[i].x, pts[i].y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Rivets along centerline
     ctx.fillStyle = '#1b1f27';
     for (let i = 1; i < pts.length - 1; i += 2) {
@@ -1180,6 +1248,22 @@
     drawCircuitOverlay();
     drawShards(now / 1000);
     drawOrb();
+    // Draw falling resin droplets
+    for (const d of resinDrops) {
+      ctx.save();
+      ctx.fillStyle = '#f59e0b';
+      ctx.shadowColor = '#d97706';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(d.x - d.r * 0.85, d.y);
+      ctx.lineTo(d.x, d.y - d.r * 1.9);
+      ctx.lineTo(d.x + d.r * 0.85, d.y);
+      ctx.fill();
+      ctx.restore();
+    }
     drawParticles();
 
     requestAnimationFrame(render);

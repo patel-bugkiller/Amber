@@ -339,3 +339,20 @@ kbd {
 .back-to-menu {
   width: 100%;
 }
+
+@media (max-width: 780px) {
+  #hud {
+    flex-wrap: wrap;
+    padding: 6px 10px;
+  }
+  .hud-left {
+    max-width: 100%;
+  }
+  .hud-stat {
+    min-width: 54px;
+    padding: 3px 6px;
+  }
+  .level-cards {
+    grid-template-columns: 1fr;
+  }
+}

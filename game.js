@@ -504,6 +504,9 @@
   // Controls
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && state === 'playing') {
+      e.preventDefault();
+    }
     if (e.code === 'Escape' && (state === 'playing' || state === 'paused')) {
       if (state === 'playing') { state = 'paused'; showMenu('pause'); }
       else { state = 'playing'; showMenu(null); }
@@ -517,7 +520,6 @@
       selectedIdx = (selectedIdx + 1) % (strips.length + 1);
       updateHUD();
     } else if (e.code === 'Space' || e.code === 'KeyE') {
-      e.preventDefault();
       rotateMirror();
     } else if (e.code === 'KeyR') {
       startLevel(currentLevelIdx);
@@ -525,6 +527,7 @@
   });
 
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+  window.addEventListener('blur', () => { keys = {}; });
 
   canvas.addEventListener('click', (e) => {
     if (state !== 'playing') return;

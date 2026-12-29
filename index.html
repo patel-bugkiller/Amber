@@ -63,6 +63,7 @@
           <button id="btn-start" class="primary-btn">Start Game</button>
           <button id="btn-challenge" class="secondary-btn">Challenge Mode (Timed)</button>
           <button id="btn-level-select" class="secondary-btn">Level Selection</button>
+          <button id="btn-stats" class="secondary-btn">Game Stats</button>
           <button id="btn-instructions" class="secondary-btn">Instructions</button>
           <button id="btn-controls" class="secondary-btn">Controls</button>
           <button id="btn-credits" class="secondary-btn">Credits</button>
@@ -129,6 +130,20 @@
         <p><strong>G1102: Amber Bimetallic</strong></p>
         <p>Built from scratch with HTML5 Canvas, CSS3, and Vanilla JavaScript.</p>
         <p>Procedural Web Audio synthesis &amp; custom bimetallic physics simulation.</p>
+        <button class="secondary-btn back-to-menu">Back to Main Menu</button>
+      </div>
+    </div>
+
+    <!-- Game Stats -->
+    <div id="menu-stats" class="overlay hidden">
+      <div class="panel">
+        <h2>Game Statistics</h2>
+        <div class="summary-box">
+          <div>Levels Completed: <strong id="stat-levels">0 / 2</strong></div>
+          <div>Total Score: <strong id="stat-score">0</strong></div>
+          <div>Average Accuracy: <strong id="stat-accuracy">0%</strong></div>
+          <div>Best Time: <strong id="stat-best-time">--</strong></div>
+        </div>
         <button class="secondary-btn back-to-menu">Back to Main Menu</button>
       </div>
     </div>

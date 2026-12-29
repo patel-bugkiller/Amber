@@ -26,6 +26,7 @@
     instructions: document.getElementById('menu-instructions'),
     controls: document.getElementById('menu-controls'),
     credits: document.getElementById('menu-credits'),
+    stats: document.getElementById('menu-stats'),
     pause: document.getElementById('menu-pause'),
     victory: document.getElementById('menu-victory'),
     defeat: document.getElementById('menu-defeat'),
@@ -376,7 +377,25 @@
 
     updateHUD();
 
-    // Victory check
+    // Persistent Game Stats
+  const statsKey = 'amber_bimetallic_stats_v1';
+  let stats = { completed: [], totalScore: 0, accSum: 0, runs: 0, bestTime: null };
+  try {
+    const saved = JSON.parse(localStorage.getItem(statsKey));
+    if (saved) stats = { ...stats, ...saved };
+  } catch {}
+  function saveStats() {
+    try { localStorage.setItem(statsKey, JSON.stringify(stats)); } catch {}
+  }
+  function renderStats() {
+    document.getElementById('stat-levels').textContent = `${stats.completed.length} / ${LEVELS.length}`;
+    document.getElementById('stat-score').textContent = String(stats.totalScore);
+    const avg = stats.runs > 0 ? Math.round(stats.accSum / stats.runs) : 0;
+    document.getElementById('stat-accuracy').textContent = `${avg}%`;
+    document.getElementById('stat-best-time').textContent = stats.bestTime !== null ? `${stats.bestTime.toFixed(1)}s` : '--';
+  }
+
+  // Victory check
     const allStripsOk = strips.every(isStripCorrect);
     if (allStripsOk && isMirrorAligned()) {
       state = 'victory';
@@ -816,6 +835,7 @@
     startLevel(0, true);
   });
   document.getElementById('btn-level-select').addEventListener('click', () => showMenu('levels'));
+  document.getElementById('btn-stats').addEventListener('click', () => { renderStats(); showMenu('stats'); });
   document.getElementById('btn-instructions').addEventListener('click', () => showMenu('instructions'));
   document.getElementById('btn-controls').addEventListener('click', () => showMenu('controls'));
   document.getElementById('btn-credits').addEventListener('click', () => showMenu('credits'));

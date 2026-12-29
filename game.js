@@ -503,6 +503,79 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+
+    // Animated Temperature Gauge with Target Zone Arc
+    drawTempGauge();
+  }
+
+  function drawTempGauge() {
+    const activeStrip = strips[Math.min(selectedIdx, strips.length - 1)];
+    if (!activeStrip) return;
+    const gx = 1070;
+    const gy = 635;
+    const r = 68;
+    const startA = Math.PI;
+    const endA = Math.PI * 2;
+    const toAngle = (t) => startA + (Math.max(0, Math.min(200, t)) / 200) * Math.PI;
+
+    ctx.save();
+    // Dial backdrop
+    ctx.fillStyle = 'rgba(18, 13, 8, 0.85)';
+    ctx.strokeStyle = 'rgba(245, 179, 66, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(gx, gy, r + 14, Math.PI, Math.PI * 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Base track arc
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(gx, gy, r, startA, endA);
+    ctx.stroke();
+
+    // Target tolerance arc (bright emerald green)
+    const tLow = toAngle(activeStrip.target - activeStrip.tol);
+    const tHigh = toAngle(activeStrip.target + activeStrip.tol);
+    ctx.strokeStyle = '#34d399';
+    ctx.shadowColor = '#34d399';
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.arc(gx, gy, r, tLow, tHigh);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Animated needle
+    const nAngle = toAngle(activeStrip.temp);
+    const ok = isStripCorrect(activeStrip);
+    const cold = activeStrip.temp < activeStrip.target - activeStrip.tol;
+    const nColor = ok ? '#34d399' : cold ? '#38bdf8' : '#f97316';
+    ctx.strokeStyle = nColor;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + Math.cos(nAngle) * (r - 6), gy + Math.sin(nAngle) * (r - 6));
+    ctx.stroke();
+
+    // Pivot cap
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.arc(gx, gy, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Labels
+    ctx.font = '700 13px sans-serif';
+    ctx.fillStyle = nColor;
+    ctx.textAlign = 'center';
+    ctx.fillText(`${Math.round(activeStrip.temp)}°C`, gx, gy - 22);
+    ctx.font = '700 9px sans-serif';
+    ctx.fillStyle = '#b8a88a';
+    ctx.fillText(`${activeStrip.name} · TARGET ${activeStrip.target}°C ±${activeStrip.tol}°`, gx, gy + 16);
+    ctx.restore();
   }
 
   function loop(now) {
